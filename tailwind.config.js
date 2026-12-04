@@ -10,7 +10,11 @@ module.exports = {
       colors: {
         "dark-bg": "#111318",
         "text-main": "#F5F5F5",
-        "accent": "#A3E635"
+        "dark-card": "#1A1D24",
+        "dark-border": "#2A2E37",
+        "text-muted": "#9CA3AF",
+        "accent": "#A3E635",
+        "accent-hover": "#BEF264"
       }
     }
   },
