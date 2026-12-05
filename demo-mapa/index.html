@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ruta del Lago · Demo de guía en bicicleta</title>
+  <meta name="description" content="Demo de portafolio: guía turística bilingüe con mapa interactivo, geolocalización y guía imprimible para recorridos en bicicleta.">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --ink: #0f2a3a;
+      --muted: #5b7282;
+      --glacier: #2fa4c7;
+      --glacier-dark: #1b7fa0;
+      --sun: #f2a93b;
+      --bg: #f4f8fa;
+      --card: #ffffff;
+      --line: #dce6ec;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "Inter", system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: var(--ink);
+      color: #fff;
+      z-index: 1000;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--glacier), #8fd8ee);
+      display: grid; place-items: center; font-size: 20px;
+    }
+    .brand h1 { font-size: 1rem; font-weight: 800; line-height: 1.1; }
+    .brand p { font-size: .75rem; opacity: .75; }
+
+    .lang { display: flex; background: rgba(255,255,255,.12); border-radius: 999px; padding: 3px; }
+    .lang button {
+      border: 0; background: transparent; color: #fff; font: inherit; font-size: .8rem;
+      font-weight: 600; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+    }
+    .lang button.active { background: #fff; color: var(--ink); }
+
+    main { flex: 1; display: flex; min-height: 0; }
+    #map { flex: 1; min-height: 0; }
+
+    aside {
+      width: 360px;
+      background: var(--card);
+      border-left: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .route-head { padding: 18px 18px 12px; border-bottom: 1px solid var(--line); }
+    .route-head h2 { font-size: 1.15rem; font-weight: 800; }
+    .route-head p { color: var(--muted); font-size: .875rem; margin-top: 4px; line-height: 1.4; }
+    .stats { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .stat {
+      background: var(--bg); border-radius: 10px; padding: 8px 10px; font-size: .75rem; color: var(--muted);
+    }
+    .stat strong { display: block; color: var(--ink); font-size: .95rem; }
+
+    .actions { display: flex; gap: 8px; padding: 12px 18px; flex-wrap: wrap; border-bottom: 1px solid var(--line); }
+    .btn {
+      border: 0; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: .825rem;
+      font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-primary { background: var(--glacier); color: #fff; }
+    .btn-primary:hover { background: var(--glacier-dark); }
+    .btn-ghost { background: var(--bg); color: var(--ink); }
+    .btn-ghost:hover { background: var(--line); }
+
+    #geo-status { font-size: .8rem; color: var(--muted); padding: 0 18px; min-height: 0; }
+    #geo-status:not(:empty) { padding: 10px 18px; border-bottom: 1px solid var(--line); }
+
+    ol.stops { list-style: none; overflow-y: auto; flex: 1; padding: 8px 10px 16px; }
+    .stop {
+      display: flex; gap: 12px; padding: 12px 8px; border-radius: 12px; cursor: pointer;
+    }
+    .stop:hover, .stop.active { background: var(--bg); }
+    .stop-num {
+      flex: none; width: 30px; height: 30px; border-radius: 50%;
+      background: var(--ink); color: #fff; font-weight: 800; font-size: .85rem;
+      display: grid; place-items: center;
+    }
+    .stop.active .stop-num { background: var(--sun); color: var(--ink); }
+    .stop h3 { font-size: .925rem; font-weight: 600; }
+    .stop p { font-size: .8rem; color: var(--muted); margin-top: 3px; line-height: 1.4; }
+    .stop .km { font-size: .72rem; color: var(--glacier-dark); font-weight: 600; margin-top: 4px; }
+
+    .demo-note {
+      font-size: .72rem; color: var(--muted); padding: 10px 18px; border-top: 1px solid var(--line);
+      line-height: 1.4;
+    }
+
+    /* Marcadores personalizados */
+    .pin {
+      width: 34px; height: 34px; border-radius: 50% 50% 50% 0;
+      background: var(--ink); transform: rotate(-45deg);
+      display: grid; place-items: center; border: 3px solid #fff;
+      box-shadow: 0 4px 10px rgba(0,0,0,.25);
+    }
+    .pin span { transform: rotate(45deg); color: #fff; font-weight: 800; font-size: 13px; font-family: Inter, sans-serif; }
+    .pin.active { background: var(--sun); }
+    .pin.active span { color: var(--ink); }
+    .me {
+      width: 18px; height: 18px; border-radius: 50%; background: #1a73e8;
+      border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(26,115,232,.25);
+    }
+    .leaflet-popup-content { font-family: Inter, sans-serif; margin: 12px 14px; }
+    .popup h3 { font-size: .95rem; margin-bottom: 4px; }
+    .popup p { font-size: .8rem; color: var(--muted); margin: 0 0 6px !important; }
+    .popup .tip { font-size: .78rem; background: #fff6e6; border-radius: 8px; padding: 6px 8px; color: #7a5410; }
+
+    /* Móvil: mapa arriba, lista abajo */
+    @media (max-width: 760px) {
+      html, body { height: auto; }
+      main { flex-direction: column; }
+      #map { flex: none; height: 55vh; }
+      aside { width: 100%; border-left: 0; border-top: 1px solid var(--line); }
+      ol.stops { overflow: visible; }
+      header { position: sticky; top: 0; }
+      .brand p { display: none; }
+    }
+
+    /* Guía imprimible / PDF para uso sin conexión */
+    #print-guide { display: none; }
+    @media print {
+      header, main { display: none !important; }
+      #print-guide { display: block; padding: 24px; font-family: Inter, sans-serif; }
+      #print-guide h1 { font-size: 22px; margin-bottom: 4px; }
+      #print-guide .sub { color: #555; margin-bottom: 16px; font-size: 13px; }
+      #print-guide ol { padding-left: 20px; }
+      #print-guide li { margin-bottom: 12px; font-size: 13px; line-height: 1.45; }
+      #print-guide .coords { color: #777; font-size: 11px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">🚲</div>
+      <div>
+        <h1 data-i18n="title">Ruta del Lago</h1>
+        <p data-i18n="subtitle">Guía autoguiada en bicicleta · El Calafate</p>
+      </div>
+    </div>
+    <div class="lang" role="group" aria-label="Idioma / Language">
+      <button type="button" data-lang="es" class="active">ES</button>
+      <button type="button" data-lang="en">EN</button>
+    </div>
+  </header>
+
+  <main>
+    <div id="map" role="region" aria-label="Mapa del recorrido"></div>
+
+    <aside>
+      <div class="route-head">
+        <h2 data-i18n="routeName">Circuito Costanera y Laguna Nimez</h2>
+        <p data-i18n="routeDesc">Un paseo tranquilo junto al Lago Argentino, ideal para la primera salida. Terreno plano, apto para toda la familia.</p>
+        <div class="stats">
+          <div class="stat"><strong id="stat-km">–</strong><span data-i18n="distance">Distancia</span></div>
+          <div class="stat"><strong id="stat-time">–</strong><span data-i18n="time">Tiempo aprox.</span></div>
+          <div class="stat"><strong data-i18n="levelValue">Fácil</strong><span data-i18n="level">Dificultad</span></div>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn btn-primary" id="btn-locate">📍 <span data-i18n="locate">Mi ubicación</span></button>
+        <button type="button" class="btn btn-ghost" id="btn-fit">🗺️ <span data-i18n="fit">Ver recorrido</span></button>
+        <button type="button" class="btn btn-ghost" id="btn-print">⬇️ <span data-i18n="print">Guía PDF</span></button>
+      </div>
+      <div id="geo-status" aria-live="polite"></div>
+
+      <ol class="stops" id="stops"></ol>
+
+      <p class="demo-note" data-i18n="demoNote">Demo de portafolio. Recorrido y puntos ilustrativos, no oficiales.</p>
+    </aside>
+  </main>
+
+  <section id="print-guide"></section>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // ---------- Textos de la interfaz (ES / EN) ----------
+    const UI = {
+      es: {
+        title: "Ruta del Lago",
+        subtitle: "Guía autoguiada en bicicleta · El Calafate",
+        routeName: "Circuito Costanera y Laguna Nimez",
+        routeDesc: "Un paseo tranquilo junto al Lago Argentino, ideal para la primera salida. Terreno plano, apto para toda la familia.",
+        distance: "Distancia", time: "Tiempo aprox.", level: "Dificultad", levelValue: "Fácil",
+        locate: "Mi ubicación", fit: "Ver recorrido", print: "Guía PDF",
+        demoNote: "Demo de portafolio. Recorrido y puntos ilustrativos, no oficiales.",
+        locating: "Buscando tu ubicación…",
+        located: (d, name) => `Estás a ${d} de “${name}”, el punto más cercano.`,
+        geoDenied: "No pudimos acceder a tu ubicación. Revisa los permisos del navegador.",
+        geoUnsupported: "Tu navegador no permite geolocalización.",
+        youAreHere: "Estás aquí",
+        tip: "Consejo",
+        fromStart: "desde el inicio",
+        printSub: "Guía para usar sin conexión. Lleva esta hoja o guárdala como PDF.",
+        minutes: "min"
+      },
+      en: {
+        title: "Lake Route",
+        subtitle: "Self-guided bike tour · El Calafate",
+        routeName: "Lakeshore & Nimez Lagoon Loop",
+        routeDesc: "An easy ride along Lake Argentino, perfect for your first outing. Flat terrain, great for families.",
+        distance: "Distance", time: "Approx. time", level: "Difficulty", levelValue: "Easy",
+        locate: "My location", fit: "Show route", print: "PDF guide",
+        demoNote: "Portfolio demo. Illustrative route and stops, not official.",
+        locating: "Finding your location…",
+        located: (d, name) => `You are ${d} from “${name}”, the closest stop.`,
+        geoDenied: "We couldn't access your location. Check your browser permissions.",
+        geoUnsupported: "Your browser doesn't support geolocation.",
+        youAreHere: "You are here",
+        tip: "Tip",
+        fromStart: "from start",
+        printSub: "Offline guide. Take this page with you or save it as a PDF.",
+        minutes: "min"
+      }
+    };
+
+    // ---------- Paradas del recorrido (coordenadas aproximadas) ----------
+    const STOPS = [
+      {
+        coords: [-50.3381, -72.2654],
+        es: { name: "Punto de partida · Centro", desc: "Salida desde la avenida principal. Revisa frenos y la presión de las llantas antes de arrancar.", tip: "Lleva agua y una capa extra: el viento cambia rápido." },
+        en: { name: "Start · Town centre", desc: "Departure from the main avenue. Check your brakes and tyre pressure before you go.", tip: "Bring water and an extra layer: the wind changes fast." }
+      },
+      {
+        coords: [-50.3357, -72.2747],
+        es: { name: "Bahía Redonda", desc: "Costanera con vista abierta al Lago Argentino. Buen lugar para la primera foto.", tip: "Al atardecer el lago se tiñe de colores: vale la pena volver." },
+        en: { name: "Bahía Redonda", desc: "Lakeshore promenade with open views of Lake Argentino. A great spot for your first photo.", tip: "At sunset the lake turns golden: worth coming back." }
+      },
+      {
+        coords: [-50.3302, -72.2752],
+        es: { name: "Mirador del lago", desc: "Punto alto sobre la orilla con vista panorámica hacia las montañas.", tip: "Ideal para una pausa y algo de comer." },
+        en: { name: "Lake viewpoint", desc: "High point over the shore with panoramic views of the mountains.", tip: "Perfect for a break and a snack." }
+      },
+      {
+        coords: [-50.3270, -72.2702],
+        es: { name: "Reserva Laguna Nimez", desc: "Humedal con senderos para avistar aves: flamencos, cisnes de cuello negro y más.", tip: "Deja la bici en la entrada y recorre el sendero a pie." },
+        en: { name: "Nimez Lagoon Reserve", desc: "Wetland with trails for birdwatching: flamingos, black-necked swans and more.", tip: "Leave the bike at the entrance and walk the trail." }
+      },
+      {
+        coords: [-50.3368, -72.2668],
+        es: { name: "Regreso · Costanera", desc: "Vuelta tranquila por la costanera hacia el centro del pueblo.", tip: "Muestra esta guía en comercios adheridos para tu beneficio." },
+        en: { name: "Return · Lakeshore", desc: "Easy ride back along the lakeshore to the town centre.", tip: "Show this guide at partner shops to get your benefit." }
+      }
+    ];
+
+    // ---------- Mapa ----------
+    const map = L.map("map", { zoomControl: true });
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+
+    const routeLine = L.polyline(STOPS.map(s => s.coords).concat([STOPS[0].coords]), {
+      color: "#2fa4c7", weight: 5, opacity: .9, dashArray: "1 10", lineCap: "round"
+    }).addTo(map);
+    map.fitBounds(routeLine.getBounds(), { padding: [30, 30] });
+
+    let lang = "es";
+    let activeIndex = null;
+    let meMarker = null;
+
+    const pinIcon = (n, active) => L.divIcon({
+      className: "",
+      html: `<div class="pin ${active ? "active" : ""}"><span>${n}</span></div>`,
+      iconSize: [34, 34], iconAnchor: [17, 34], popupAnchor: [0, -32]
+    });
+
+    const markers = STOPS.map((stop, i) => {
+      const m = L.marker(stop.coords, { icon: pinIcon(i + 1, false) }).addTo(map);
+      m.on("click", () => selectStop(i, false));
+      return m;
+    });
+
+    // Distancias acumuladas
+    const cumulative = [0];
+    for (let i = 1; i < STOPS.length; i++) {
+      cumulative.push(cumulative[i - 1] + map.distance(STOPS[i - 1].coords, STOPS[i].coords));
+    }
+    const totalMeters = cumulative[cumulative.length - 1] + map.distance(STOPS[STOPS.length - 1].coords, STOPS[0].coords);
+
+    const fmtDist = m => m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`;
+
+    function popupHtml(i) {
+      const s = STOPS[i][lang];
+      return `<div class="popup"><h3>${i + 1}. ${s.name}</h3><p>${s.desc}</p><div class="tip">💡 <b>${UI[lang].tip}:</b> ${s.tip}</div></div>`;
+    }
+
+    function renderList() {
+      const list = document.getElementById("stops");
+      list.innerHTML = "";
+      STOPS.forEach((stop, i) => {
+        const s = stop[lang];
+        const li = document.createElement("li");
+        li.className = "stop" + (i === activeIndex ? " active" : "");
+        li.innerHTML = `<div class="stop-num">${i + 1}</div>
+          <div><h3>${s.name}</h3><p>${s.desc}</p>
+          <div class="km">${fmtDist(cumulative[i])} ${UI[lang].fromStart}</div></div>`;
+        li.addEventListener("click", () => selectStop(i, true));
+        list.appendChild(li);
+      });
+    }
+
+    function selectStop(i, fly) {
+      activeIndex = i;
+      markers.forEach((m, j) => m.setIcon(pinIcon(j + 1, j === i)));
+      markers[i].bindPopup(popupHtml(i)).openPopup();
+      if (fly) map.flyTo(STOPS[i].coords, 16, { duration: .6 });
+      renderList();
+      const item = document.querySelectorAll(".stop")[i];
+      if (item) item.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }
+
+    function renderStats() {
+      document.getElementById("stat-km").textContent = fmtDist(totalMeters);
+      const minutes = Math.round((totalMeters / 1000) / 12 * 60) + 30; // ~12 km/h + paradas
+      document.getElementById("stat-time").textContent = `${minutes} ${UI[lang].minutes}`;
+    }
+
+    function renderPrintGuide() {
+      const items = STOPS.map((stop, i) => {
+        const s = stop[lang];
+        return `<li><b>${s.name}</b> — ${s.desc}<br><i>${UI[lang].tip}: ${s.tip}</i><br>
+          <span class="coords">${stop.coords[0].toFixed(4)}, ${stop.coords[1].toFixed(4)} · ${fmtDist(cumulative[i])} ${UI[lang].fromStart}</span></li>`;
+      }).join("");
+      document.getElementById("print-guide").innerHTML =
+        `<h1>${UI[lang].routeName}</h1><p class="sub">${UI[lang].printSub} · ${fmtDist(totalMeters)}</p><ol>${items}</ol>`;
+    }
+
+    function setLang(next) {
+      lang = next;
+      document.documentElement.lang = next;
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const v = UI[next][el.dataset.i18n];
+        if (typeof v === "string") el.textContent = v;
+      });
+      document.querySelectorAll(".lang button").forEach(b => b.classList.toggle("active", b.dataset.lang === next));
+      document.getElementById("geo-status").textContent = "";
+      renderStats();
+      renderList();
+      renderPrintGuide();
+      if (activeIndex !== null) markers[activeIndex].setPopupContent(popupHtml(activeIndex));
+      if (meMarker) meMarker.setTooltipContent(UI[next].youAreHere);
+    }
+
+    document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => setLang(b.dataset.lang)));
+    document.getElementById("btn-fit").addEventListener("click", () => map.flyToBounds(routeLine.getBounds(), { padding: [30, 30], duration: .6 }));
+    document.getElementById("btn-print").addEventListener("click", () => { renderPrintGuide(); window.print(); });
+
+    // ---------- Geolocalización ----------
+    document.getElementById("btn-locate").addEventListener("click", () => {
+      const status = document.getElementById("geo-status");
+      if (!("geolocation" in navigator)) { status.textContent = UI[lang].geoUnsupported; return; }
+      status.textContent = UI[lang].locating;
+      navigator.geolocation.getCurrentPosition(pos => {
+        const here = [pos.coords.latitude, pos.coords.longitude];
+        if (!meMarker) {
+          meMarker = L.marker(here, { icon: L.divIcon({ className: "", html: '<div class="me"></div>', iconSize: [18, 18], iconAnchor: [9, 9] }) })
+            .addTo(map).bindTooltip(UI[lang].youAreHere);
+        } else {
+          meMarker.setLatLng(here);
+        }
+        let nearest = 0, best = Infinity;
+        STOPS.forEach((s, i) => { const d = map.distance(here, s.coords); if (d < best) { best = d; nearest = i; } });
+        status.textContent = UI[lang].located(fmtDist(best), STOPS[nearest][lang].name);
+        map.flyToBounds(L.latLngBounds([here, STOPS[nearest].coords]), { padding: [40, 40], maxZoom: 16, duration: .6 });
+      }, () => {
+        status.textContent = UI[lang].geoDenied;
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    });
+
+    setLang("es");
+  </script>
+</body>
+</html>
