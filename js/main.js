@@ -1,7 +1,7 @@
 
 const nombre = 'Simón Bedoya';
 const rol = 'Desarrollador de Software en formación';
-const ciudad = 'Tu ciudad';
+const ciudad = 'Medellín';
 const aniosPractica = 1;
 const correo = 'simonbedoya01@gmail.com';
 const github = 'https://github.com/Sinon-cito111';
