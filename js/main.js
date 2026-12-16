@@ -43,6 +43,20 @@ const tarjeta = `
 `;
 console.log(tarjeta);
 
+const hora = new Date().getHours();
+let saludo;
+
+if (hora >= 5 && hora <= 11) {
+    saludo = 'Buenos días';
+} else if (hora >= 12 && hora <= 18) {
+    saludo = 'Buenas tardes';
+} else {
+    saludo = 'Buenas noches';
+}
+
+console.log(`${saludo}, bienvenido a mi portafolio.`);
+console.log(disponible ? 'Estoy disponible para nuevos proyectos.' : 'Por ahora no estoy disponible para nuevos proyectos.');
+
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('year').textContent = new Date().getFullYear();
 
