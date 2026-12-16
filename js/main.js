@@ -57,6 +57,41 @@ if (hora >= 5 && hora <= 11) {
 console.log(`${saludo}, bienvenido a mi portafolio.`);
 console.log(disponible ? 'Estoy disponible para nuevos proyectos.' : 'Por ahora no estoy disponible para nuevos proyectos.');
 
+const nombreContacto = '   ';
+const correoContacto = 'visitante@@correo';
+const mensajeContacto = 'Hola';
+let errores = '';
+
+if (!nombreContacto.trim()) {
+    errores += '\n- El nombre no puede estar vacío.';
+}
+
+if (!correoContacto.includes('@') || !correoContacto.includes('.')) {
+    errores += '\n- El correo debe contener "@" y ".".';
+}
+
+if (!mensajeContacto.trim() || mensajeContacto.trim().length < 20) {
+    errores += '\n- El mensaje debe tener al menos 20 caracteres.';
+}
+
+let arrobas = 0;
+
+for (let i = 0; i < correoContacto.length; i++) {
+    if (correoContacto[i] === '@') {
+        arrobas++;
+    }
+}
+
+if (arrobas !== 1) {
+    errores += `\n- El correo debe tener exactamente una "@" (tiene ${arrobas}).`;
+}
+
+if (errores) {
+    console.error(`El mensaje de contacto tiene errores:${errores}`);
+} else {
+    console.info('Mensaje de contacto válido.');
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('year').textContent = new Date().getFullYear();
 
