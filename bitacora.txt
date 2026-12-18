@@ -1,0 +1,41 @@
+BITÁCORA DEL PORTAFOLIO
+=======================
+
+2026-12-16 - Saludo según la hora y reglas de validación del contacto
+Rama: feature/pf-saludo-validacion
+
+QUÉ SE AGREGÓ (js/main.js)
+- Saludo con if / else if / else a partir de la variable hora (0 a 23):
+    5 a 11   -> Buenos días
+    12 a 18  -> Buenas tardes
+    19 a 4   -> Buenas noches
+- Mensaje de disponibilidad con un operador ternario.
+- Validación de un mensaje de contacto de prueba: nombre no vacío, correo
+  con "@" y ".", y mensaje de al menos 20 caracteres.
+- Ciclo for sobre correoContacto.length para contar las "@" (debe haber 1).
+- Reporte con todos los errores en console.error, o éxito en console.info.
+
+CAPTURA
+docs/captura-saludo-validacion.png
+(Salida real de la consola, capturada con Playwright y mostrada en un panel
+sobre la página; no es una captura de DevTools.)
+
+CÓMO SE PROBÓ
+1. En Node, fijando la hora en cada prueba:
+     6  -> Buenos días
+     13 -> Buenas tardes
+     20 -> Buenas noches
+     0  -> Buenas noches
+   También los límites 4, 5, 11, 12, 18, 19 y 23.
+2. En Node, cambiando los datos de prueba del contacto:
+     Nombre vacío, "visitante@@correo", "Hola" -> 4 errores
+     Correo sin "@"                            -> 2 errores (tiene 0)
+     Mensaje de 19 caracteres                  -> 1 error
+     Mensaje de 20 caracteres y datos válidos  -> éxito
+3. En el navegador, abriendo index.html desde un servidor local y revisando
+   la consola.
+
+CÓMO PROBARLO A MANO
+- Abrir index.html y presionar F12 > Consola.
+- Para probar otra hora, cambiar temporalmente
+  "const hora = new Date().getHours();" por, por ejemplo, "const hora = 6;".
